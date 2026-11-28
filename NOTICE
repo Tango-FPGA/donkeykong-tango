@@ -1,0 +1,142 @@
+donkeykong-tango -- licences and third-party material
+=====================================================
+
+The Tango authors' files in this repository are distributed under the GNU General Public License, version 3 or (at
+your option) any later version (GPL-3.0-or-later; LICENSE is the GPL version 3 text), Copyright (c) 2026 the Tango
+authors, as each file's SPDX header says.  The core runs the games of MiSTer-devel/Arcade-DonkeyKong_MiSTer
+(https://github.com/MiSTer-devel/Arcade-DonkeyKong_MiSTer, commit 737a576b0b5510a71f0aea68a3d5b5560ed5d468), but its game logic is the Tango authors' own
+RTL, written from the original boards' schematics and manuals; the only files taken from that repository are the
+ones listed below, which keep their own licences.
+
+The framework at sys/ is a separate repository (sys-tango), included as a git submodule; its own LICENSE and NOTICE
+cover it.
+
+Bitstreams: a bitstream built from this repository is a combined work distributed under GPL-3.0-or-later. It
+contains the BSD-style-licensed T80 files and 17 BSD-style-licensed T48 files listed below, whose terms require their
+copyright notice, conditions and disclaimer to be reproduced in the documentation distributed with the bitstream (the
+8 T48 package files are used under the GPL, as listed below): this NOTICE is that documentation, and every release carries it. Its source is this repository with sys-tango at sys/ (the commit the
+submodule points at). PLL_INIT, and in DDR3 builds the DDR3 Memory Interface IP, which the build takes from the
+user's Gowin installation, keep Gowin's terms (sys-tango's NOTICE).
+
+
+Vendored upstream files (rtl/donkeykong/, unchanged except hiscore.v; rtl/donkeykong/README.md has each file's sha256)
+-----------------------------------------------------------------------------------------------------
+  - rtl/donkeykong/T80/T80pa.vhd, T80.vhd, T80_ALU.vhd, T80_MCode.vhd, T80_Reg.vhd, T80_Pack.vhd: the T80
+    Z80-compatible CPU, Copyright (c) 2001-2002 Daniel Wallner, BSD-style licence, text B below; T80pa.vhd is the
+    "preudo-asynchronous top level (by Sorgelig)", and T80.vhd, T80_ALU.vhd, T80_MCode.vhd and T80_Reg.vhd also
+    carry "T80(c) core ... Copyright (c) 2018 Sorgelig" and modification notes by MikeJ (2005) and TobiFlex (2010),
+    under the same terms.
+  - rtl/donkeykong/t48/ (the 25 files of upstream's T48.qip): the T48 MCS-48 microcontroller core, Copyright (c)
+    2004, 2005 Arnim Laeuger (https://github.com/devsaurus/t48). The files carry two kinds of header:
+      - 17 files carry the BSD-style licence of text C below, word for word: alu.vhd, bus_mux.vhd, clock_ctrl.vhd,
+        cond_branch.vhd, db_bus.vhd, decoder.vhd, dmem_ctrl.vhd, int.vhd, opc_decoder.vhd, opc_table.vhd, p1.vhd,
+        p2.vhd, pmem_ctrl.vhd, psw.vhd, syn_ram-e.vhd, t48_core.vhd, timer.vhd.
+      - 8 package files carry only the notice "Copyright (c) 2004[, 2005], Arnim Laeuger (arniml@opencores.org) /
+        All rights reserved", with no licence text: alu_pack-p.vhd, cond_branch_pack-p.vhd, decoder_pack-p.vhd,
+        dmem_ctrl_pack-p.vhd, pmem_ctrl_pack-p.vhd, t48_comp_pack-p.vhd, t48_core_comp_pack-p.vhd, t48_pack-p.vhd.
+        The project's only licence document is its COPYING, the GNU General Public License version 2 text, kept
+        here unchanged as t48/COPYING (md5 0636e73ff0215e8d672dc4c32c317bb3, identical to the COPYING at the top of
+        devsaurus/t48, checked at commit 837bd24; GitHub classifies that repository as GPL-2.0). No file, README or
+        CHANGELOG in the project names a GPL version or says "or later". Section 9 of that COPYING reads: "If the
+        Program does not specify a version number of this License, you may choose any version ever published by
+        the Free Software Foundation." These 8 files are used here under the GPL version 3 on that basis.
+    The upstream README is kept as t48/README.upstream.
+  - rtl/donkeykong/hiscore.v: a modified copy of "MAME hiscore.dat support for MiSTer arcade cores"
+    (https://github.com/JimmyStones/Hiscores_MiSTer, version 0014 as in MiSTer-devel/Arcade-DonkeyKong_MiSTer),
+    Copyright (c) 2021 Alan Steremberg, Copyright (c) 2021 Jim Gregory, GNU General Public License, version 3 or (at
+    your option) any later version, as its header says.  The Tango authors changed it (2026, same licence; the
+    changes are listed in the file's header after the version history): T1, a completed index-4 (dump) download is
+    pending restore and re-arms an idle state machine; T2, an OSD-open extraction never overwrites a dump that is
+    downloading or pending restore, and hands the state machine back to the restore; T3, an extraction captures the
+    game's table only once it is trustworthy (its start/end values seen valid since reset, or START_WAIT elapsed since
+    reset); T4, a restore's start/end check runs once per frame, at the start of vertical blank (a new vblank input);
+    T5, the start check of the second and later entries waits for the configuration tables to follow the entry
+    counter.  The parameters are unchanged; T4 adds the vblank port.  The changes were made first in
+    galaga-tango's copy of the module (the same authors).
+
+Text B (Daniel Wallner, T80):
+
+    Copyright (c) 2001-2002 Daniel Wallner (jesus@opencores.org)
+    All rights reserved
+    
+    Redistribution and use in source and synthezised forms, with or without
+    modification, are permitted provided that the following conditions are met:
+    
+    Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+    
+    Redistributions in synthesized form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+    
+    Neither the name of the author nor the names of other contributors may
+    be used to endorse or promote products derived from this software without
+    specific prior written permission.
+    
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+    THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+    PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE
+    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+    INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+    CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+    POSSIBILITY OF SUCH DAMAGE.
+
+Text C (Arnim Laeuger, T48):
+
+    Copyright (c) 2004, 2005, Arnim Laeuger (arniml@opencores.org)
+    
+    All rights reserved
+    
+    Redistribution and use in source and synthezised forms, with or without
+    modification, are permitted provided that the following conditions are met:
+    
+    Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+    
+    Redistributions in synthesized form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+    
+    Neither the name of the author nor the names of other contributors may
+    be used to endorse or promote products derived from this software without
+    specific prior written permission.
+    
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+    THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+    PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE
+    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+    INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+    CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+    POSSIBILITY OF SUCH DAMAGE.
+
+
+Upstream files NOT in this repository
+-------------------------------------
+  - Arcade-DonkeyKong.sv (MiSTer's top level): the Tango wrapper replaces it.
+  - The game logic -- rtl/dkong_top.v, dkong_adec.v, dkong_hv_count.v, dkong_col_pal.v, dkong_logic.v,
+    dkong_vram.v, dkong_obj.v, dkong_sound.v, i8035ip.v, dkong_wav_sound.sv, radarscp_stars.v, dkong_dma.v,
+    dkongjr_dac.sv, dkong_soundboard.sv, dkong_bram.v -- and the rtl/mister-discrete/ models: none of them is in
+    this repository, in whole or in part.  The core's game logic is the Tango authors' own RTL.
+  - The WAV sample data carried inline in MiSTer's Donkey Kong .mra files: not used.
+  - rtl/pause.v, rtl/dpram.vhd, rtl/dkongjr_iir_filter.v, rtl/pll*, the T80 files the core does not instantiate
+    (T80s, T80se, T80a, T80as, T80sed, T8080se, GBse, Z80, T16450), the T48 files outside T48.qip, sys/: not used.
+
+
+Other material
+--------------
+  - rtl/tango_donkeykong.v, build/build_donkeykong.sh, build/donkeykong_ddr3.sdc: the Tango wrapper, its build and
+    its timing constraints, adapted from galaxian-tango (the same authors).  build/build_donkeykong.sh also takes,
+    through galaxian-tango's build, from the Arcade Template skeleton the ports started from, arcade-template-tango
+    (GPL-2.0-or-later, the Tango authors), here under GPL-3.0-or-later as that licence's "any later version" allows.
+
+
+ROMs: none.  The games' ROMs and PROMs are never in this repository; a user supplies them as MAME zips, assembled at
+run time by the Tango firmware from the .mra.

@@ -1,0 +1,120 @@
+<misterromdescription>
+	<name>Donkey Kong</name>
+	<region>USA</region>
+	<homebrew>no</homebrew>
+	<bootleg>no</bootleg>
+	<version>Set 2</version>
+	<alternative>Donkey Kong</alternative>
+	<platform></platform>
+	<series>Donkey Kong</series>
+	<year>1981</year>
+	<manufacturer>Nintendo</manufacturer>
+	<category>Platform - Climb</category>
+
+	<setname>dkongo</setname>
+	<parent>dkong</parent>
+	<mameversion>0218</mameversion>
+	<rbf>donkeykong</rbf>
+	<!-- Tango .mra for the donkeykong-tango core, from MiSTer's "_alternatives/_Donkey Kong/Donkey Kong (US set 2).mra"
+	     (the MiSTer arcade package's _Arcade folder). Rom index 0 is MiSTer's image cut at 0x10000: the inline
+	     40960-byte part MiSTer's file has at image 0x10000-0x19FFF (sound samples for MiSTer's sampled sound option)
+	     and its comment are removed, and nothing else. This core makes its sounds from its model of the sound board,
+	     and dk_top ignores every image byte at or above 0x10000. The md5 is the 0x10000-byte image's,
+	     f70392a89f666662ae467832730a8a71 (MiSTer's file: 7bf84109a2dfd5d1360de18460273a1c, the 0x1A000-byte image).
+	     Every other <rom> entry and <nvram> are MiSTer's, unchanged: rom index 1 is empty (the core's default game
+	     byte, 00), rom index 3 is the hi-score table, nvram index 4 its save. Rom index 5 is added: the user's samples
+	     zip samples/dkong.zip (effect00.wav walk, effect01.wav jump, effect02.wav stomp, by name and CRC; no sample
+	     data is in this file), for Sound Effects: Sampled. Without the zip only rom 5 is skipped and the core keeps its
+	     emulated sound effects. <rotation> is MAME's, vertical (ccw) (ROT270; MiSTer's file said vertical (cw)).
+	     <switches> follow MAME 0.264's dkong.cpp INPUT_PORTS dkong (GAME line 3764, set dkongo): .mra bit n is DSW0 bit
+	     n (SW1 position n+1); the menu has Lives (bits 0-1), Bonus Life (bits 2-3), Coinage (bits 4-6), Cabinet (bit 7)
+	     with MAME's settings and defaults; the default is 80, as in MiSTer's file. Changed from MiSTer's file: Bonus
+	     Life (bits 2,3: 7K,10K,15K,20K); Coins (bits 4,6: 1C1P,2C1P,1C1P,3C1P,1C1P,4C1P,1C1P,5C1P,1C1P); Cabinet (bit
+	     7: Cocktail,Upright). <buttons> names the core's buttons (Jump, Start 1P, Start 2P, Coin) and sets no default
+	     layout (the buttons are defined in the menu). No ROM data from a MAME zip is in this file: the ROMs come from
+	     your own MAME zips. -->
+	<about></about>
+
+	<resolution>15kHz</resolution>
+	<rotation>vertical (ccw)</rotation>
+	<flip>no</flip>
+
+	<players>2 (alternating)</players>
+	<joystick>4-way</joystick>
+	<special_controls></special_controls>
+	<num_buttons>1</num_buttons>
+	<button_names></button_names>
+
+	<buttons names="Jump,Start 1P,Start 2P,Coin"></buttons>
+
+	<switches default="80">
+		<dip bits="0,1" ids="3,4,5,6" name="Lives"></dip>
+		<dip bits="2,3" ids="7000,10000,15000,20000" name="Bonus Life"></dip>
+		<dip bits="4,6" ids="5 Coins/1 Credit,4 Coins/1 Credit,3 Coins/1 Credit,2 Coins/1 Credit,1 Coin/1 Credit,1 Coin/2 Credits,1 Coin/3 Credits,1 Coin/4 Credits" name="Coinage" values="7,5,3,1,0,2,4,6"></dip>
+		<dip bits="7" ids="Upright,Cocktail" name="Cabinet" values="1,0"></dip>
+	</switches>
+
+	<rom index="1"></rom>
+	<rom index="0" md5="f70392a89f666662ae467832730a8a71" zip="dkong.zip|dkongo.zip">
+		<!-- Main CPU 32k -->
+		<part crc="424f2b11" name="c_5f_b.bin"></part>
+		<part crc="5ec461ec" name="c_5ct_g.bin"></part>
+		<part crc="1d28895d" name="c_5h_b.bin"></part>
+		<part crc="553b89bb" name="tkg3c.5k"></part>
+		<part crc="424f2b11" name="c_5f_b.bin"></part>
+		<part crc="5ec461ec" name="c_5ct_g.bin"></part>
+		<part crc="1d28895d" name="c_5h_b.bin"></part>
+		<part crc="553b89bb" name="tkg3c.5k"></part>
+		<!-- GFX1 8k -->
+		<part crc="15e9c5e9" name="v_3pt.bin"></part>
+		<part crc="15e9c5e9" name="v_3pt.bin"></part>
+		<part crc="12c8c95d" name="v_5h_b.bin"></part>
+		<part crc="12c8c95d" name="v_5h_b.bin"></part>
+		<!-- GFX2 16k -->
+		<part crc="59f8054d" name="l_4m_b.bin"></part>
+		<part crc="59f8054d" name="l_4m_b.bin"></part>
+		<part crc="672e4714" name="l_4n_b.bin"></part>
+		<part crc="672e4714" name="l_4n_b.bin"></part>
+		<part crc="feaa59ee" name="l_4r_b.bin"></part>
+		<part crc="feaa59ee" name="l_4r_b.bin"></part>
+		<part crc="20f2ef7e" name="l_4s_b.bin"></part>
+		<part crc="20f2ef7e" name="l_4s_b.bin"></part>
+		<!-- Sound CPU 4k -->
+		<part crc="45a4ed06" name="s_3i_b.bin"></part>
+		<part crc="4743fe92" name="s_3j_b.bin"></part>
+		<!-- LUTs 3x256 -->
+		<part crc="e273ede5" name="c-2k.bpr"></part>
+		<part crc="e273ede5" name="c-2k.bpr"></part>
+		<part crc="d6412358" name="c-2j.bpr"></part>
+		<part crc="d6412358" name="c-2j.bpr"></part>
+		<part crc="b869b8f5" name="v-5e.bpr"></part>
+		<part repeat="2816">00</part>
+		</rom>
+	<rom index="5" md5="none" zip="samples/dkong.zip">
+		<!-- Sound Effects: Sampled: effect00.wav walk, effect01.wav jump, effect02.wav stomp (11025 Hz, 8-bit, mono) -->
+		<part crc="bd1cb5fc" name="effect00.wav"></part>
+		<part crc="018112f0" name="effect01.wav"></part>
+		<part crc="44886e53" name="effect02.wav"></part>
+		</rom>
+	<rom index="2"></rom>
+	<rom index="3" md5="none">
+		<part>
+		00 00 00 00 00 FF 00 02 00 02 00 01 00 FF 02 00
+		00 00 61 00 00 AA 94 76
+		00 00 60 B8 00 03 50 00
+		00 00 76 41 00 01 00 00
+		00 00 76 21 00 01 00 00
+		00 00 76 01 00 01 07 07
+		00 00 75 E1 00 01 06 06
+		00 00 75 C1 00 01 05 05
+		00 00 75 A1 00 01 00 00
+		</part>
+		</rom>
+	<rom index="4"></rom>
+
+	<nvram index="4" size="179"></nvram>
+
+	<remark></remark>
+
+	<mratimestamp>20210430005030</mratimestamp>
+</misterromdescription>
