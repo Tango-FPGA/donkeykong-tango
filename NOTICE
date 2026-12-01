@@ -132,6 +132,9 @@ Upstream files NOT in this repository
 
 Other material
 --------------
+  - rtl/tango/tg16_aboost.v (byte-identical to galaga-tango's copy): the Audio Boost stage, copied from tg16-tango
+    by way of galaxian-tango (the same authors), GPL-3.0-or-later as its header says: a port of the knee compressor
+    of MiSTer's TurboGrafx16_MiSTer (TurboGrafx16.sv compr(), copyright (C) 2017-2019 Sorgelig, GPL-2.0-or-later).
   - rtl/tango_donkeykong.v, build/build_donkeykong.sh, build/donkeykong_ddr3.sdc: the Tango wrapper, its build and
     its timing constraints, adapted from galaxian-tango (the same authors).  build/build_donkeykong.sh also takes,
     through galaxian-tango's build, from the Arcade Template skeleton the ports started from, arcade-template-tango

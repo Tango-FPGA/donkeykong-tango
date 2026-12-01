@@ -1,6 +1,6 @@
 # donkeykong-tango -- Donkey Kong for the Tango FPGA system
 
-**Version 2026-11-28** (date code `20261128`)
+**Version 2026-12-01** (date code `20261201`; the core image is still `releases/Arcade-donkeykong_20261128.bin`)
 
 donkeykong-tango runs **Nintendo's Donkey Kong arcade hardware** (the TKG4 board) on the Tango FPGA system for the
 **Sipeed Tang Console 138K**: Donkey Kong and its sets, the games of MiSTer's
