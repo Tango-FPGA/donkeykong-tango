@@ -1,6 +1,6 @@
 # donkeykong-tango -- Donkey Kong for the Tango FPGA system
 
-**Version 2026-12-01** (date code `20261201`; the core image is still `releases/Arcade-donkeykong_20261128.bin`)
+**Version 2026-12-02** (date code `20261202`)
 
 donkeykong-tango runs **Nintendo's Donkey Kong arcade hardware** (the TKG4 board) on the Tango FPGA system for the
 **Sipeed Tang Console 138K**: Donkey Kong and its sets, the games of MiSTer's
@@ -33,7 +33,7 @@ BL616 (the firmware this release was tested with), and [menu-tango](https://gith
 launcher on a FAT32 SD card (firmware-tango's README, "The SD card"), and your own ROM sets in MAME's format.
 
 The core is in this repository's **`releases/`** folder, one file per release named `Arcade-donkeykong_<YYYYMMDD>.bin`
-(this version: `releases/Arcade-donkeykong_20261128.bin`). Take the latest (the newest date) and copy it to the
+(this version: `releases/Arcade-donkeykong_20261202.bin`). Take the latest (the newest date) and copy it to the
 card's `/_Arcade/cores/` under the same name.
 
 | On the card | What |
@@ -136,7 +136,7 @@ failed; the `.txt` holds the gate's report, the resource use and the netlists' s
 `/_Arcade/cores/Arcade-donkeykong_<date>.bin`. The core has no debug build: the release build is the only one.
 
 `TANGO_BUILD_DATE=<YYMMDD>` sets the build date the menu shows (`V,v<YYMMDD>`; the default is today); this release's
-`releases/Arcade-donkeykong_20261128.bin` was built with `TANGO_BUILD_DATE=261128`, and the same command with that
+`releases/Arcade-donkeykong_20261202.bin` was built with `TANGO_BUILD_DATE=261202`, and the same command with that
 date rebuilds it bit for bit (Gowin V1.9.11.03, GHDL 4.1.0). The build's timing depends on placement, which changes
 with the build date: if its STA gate fails, build again with another `TANGO_BUILD_DATE`.
 
