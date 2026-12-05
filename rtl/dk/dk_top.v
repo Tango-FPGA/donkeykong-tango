@@ -27,10 +27,13 @@
 //   0000-3FFF CPU ROM (the copy at 4000-7FFF is ignored: 4000-4FFF is the empty test socket),
 //   8000-87FF 3P (tile plane 1), 9000-97FF 3N (tile plane 0), A000 7C, B000 7D, C000 7E, D000 7F (2K each; the
 //   second 2K of each 4K slot is ignored), E000-EFFF sound ROM image (3H program, 3F data), F000 c-2k, F200 c-2j,
-//   F400 2N (256 x 4 each, low nibble).
+//   F400 2N (256 x 4 each, low nibble), F800-FFFF the 3E timing PROM of the Radar Scope board (2K; Donkey Kong images
+//   write zero padding there, which only the Radar Scope logic reads).
 //
-// Latches: 6H (7D00-7D07) Q0-Q2 the walk / jump / stomp triggers, Q3-Q5 to the 8035 (P2.5, T1, T0);
-// 5H (7D80-7D87) Q0 8035 /INT, Q2 flip, Q3 sprite bank, Q4 NMI mask, Q5 DMA request, Q6-Q7 palette bank.
+// Latches: 6H (7D00-7D07) Q0-Q2 the walk / jump / stomp triggers, Q3-Q5 to the 8035 (P2.5, T1, T0); on the Radar
+// Scope board Q0-Q2 are SOUND0-2 (Q2 is also SOU2 to the background), Q6-Q7 SOUND6-7 to its sound board (snd_q6h_hi).
+// 5H (7D80-7D87) Q0 8035 /INT, Q1 DISPLAY (Radar Scope grid), Q2 flip, Q3 sprite bank, Q4 NMI mask, Q5 DMA request,
+// Q6-Q7 palette bank.  7C80 (4H LS175, Radar Scope): the grid colour latch AREF, D0-D2.
 // Sound outputs: the 8035's P1 and P2, 6H Q0-Q2 (snd_trig) and 2VF (snd_vf2) feed the analog sound section, which
 // the wrapper models (dk_snd_chain).
 //
@@ -38,10 +41,20 @@
 // colour PROM data settles (c[1:0] = 3, h odd) and ce_pix marks the clock they change on; pixel X of the 256-pixel
 // window is the one sampled at h[9:1] = X + 8.  hsync / vsync are dk_hv's.
 //
+// Radar Scope (TRS02; rs = 1): the 3E timing-PROM dot generator (dk_rs_radar), the star-enable noise
+// (dk_rs_starnz), the blue background and grid enable (dk_rs_amp_rom, dk_rs_bg, dk_rs_grid) and the pixel select
+// (dk_rs_mix) give rs_pen, a 10-bit pen (0-255 the colour PROM code, 256 + the blue level, 512 + AREF, 520 a star)
+// registered on the same clock as r / g / b; the wrapper converts it (dk_rs_colour_dac).  Those leaves are held in
+// reset while rs = 0, and nothing else in this module depends on rs.  RS_HOFS / RS_VDLY: the dot X offset and the
+// 128V delay (0 = the sheet's logic; 8 and 6 reproduce MAME's alignment for frame compares).
+//
 // DK_NO_WAIT (simulation only): the 7F WAIT and write gate are tied off, so the bus timing matches an emulator that
 // has no VRAM wait states.
 `default_nettype none
-module dk_top (
+module dk_top #(
+    parameter [3:0] RS_HOFS = 4'd0,
+    parameter [3:0] RS_VDLY = 4'd0
+) (
     input  wire        clk,
     input  wire        reset,
     input  wire [16:0] dn_addr,
@@ -62,6 +75,7 @@ module dk_top (
     input  wire        coin,
     input  wire        service,
     input  wire [7:0]  dsw,
+    input  wire        rs,             // 1 = Radar Scope (TRS02 board)
     input  wire        cpu_hold,       // 1 = hold the Z80 in WAIT (hi-score engine, pause)
     input  wire [15:0] hs_addr,        // hi-score engine: CPU address, 6000-6BFF work RAM or 7400-77FF video RAM
     input  wire [7:0]  hs_d,
@@ -80,6 +94,8 @@ module dk_top (
     output wire [7:0]  snd_p2,         // 8035 P2 (bit 7: DAC decay transistor Q7)
     output wire [2:0]  snd_trig,       // 6H Q2..Q0: stomp, jump, walk
     output wire        snd_vf2,        // 2VF (dk_hv vf[1]): the clock of the stomp noise source (LS164 x3, 3J LS161)
+    output wire [1:0]  snd_q6h_hi,     // 6H Q7..Q6: SOUND7, SOUND6 (Radar Scope sound board)
+    output wire [9:0]  rs_pen,         // Radar Scope pen (dk_rs_mix), registered with r / g / b
     output wire        in2_rd          // the Z80 is reading IN2 (7D00)
 );
     reg reset_q;
@@ -176,8 +192,9 @@ module dk_top (
     // ---------------------------------------------------------------- latches 6H, 5H
     dk_latch_259 u_6h (.clk(clk), .clr(reset_q), .we(latch_6h_we), .addr(bus_a[2:0]), .d(bus_wdata[0]), .q(q6h));
     dk_latch_259 u_5h (.clk(clk), .clr(reset_q), .we(latch_5h_we), .addr(bus_a[2:0]), .d(bus_wdata[0]), .q(q5h));
-    assign snd_trig = q6h[2:0];
-    assign snd_vf2  = vf[1];
+    assign snd_trig   = q6h[2:0];
+    assign snd_q6h_hi = q6h[7:6];
+    assign snd_vf2    = vf[1];
 
     // ---------------------------------------------------------------- download decode
     wire dn_lo     = dn_wr & ~dn_addr[16];
@@ -192,6 +209,7 @@ module dk_top (
     wire we_c2k    = dn_lo & (dn_addr[15:8] == 8'hF0);        // F000-F0FF
     wire we_c2j    = dn_lo & (dn_addr[15:8] == 8'hF2);        // F200-F2FF
     wire we_2n     = dn_lo & (dn_addr[15:8] == 8'hF4);        // F400-F4FF
+    wire we_tprom  = dn_lo & (dn_addr[15:11] == 5'b11111);    // F800-FFFF
 
     // ---------------------------------------------------------------- CPU memories
     wire [7:0] rom_q, ram_q, obj_qa, vram_qa;
@@ -362,9 +380,56 @@ module dk_top (
         .prom_addr(prom_addr), .pen_off(pen_off), .cblank_n_q(cblank_n_q), .r(col_r), .g(col_g), .b(col_b)
     );
 
+    wire out_edge = ~ce_12m & h[0];
+
+    // ---------------------------------------------------------------- Radar Scope video (TRS02)
+    // 7C80 grid colour latch (4H LS175, /CLR = reset): loaded at the end of the write, data captured during it
+    reg        aref_we_q;
+    reg  [2:0] aref_d, aref;
+    always @(posedge clk) begin
+        aref_we_q <= grid_col_we;
+        if (grid_col_we) aref_d <= bus_wdata[2:0];
+        if (reset_q) aref <= 3'd0;
+        else if (aref_we_q & ~grid_col_we) aref <= aref_d;
+    end
+    wire        rs_reset = reset | ~rs;
+    wire [10:0] tp_addr;
+    wire [7:0]  tp_q, unused_tp_a;
+    dk_dpram #(.AW(11), .DW(8)) u_tprom (
+        .clk(clk), .we_a(we_tprom), .addr_a(dn_addr[10:0]), .d_a(dn_data), .q_a(unused_tp_a),
+        .addr_b(tp_addr), .q_b(tp_q)
+    );
+    wire        rs_radar_n, rs_star_n, rs_noise_g, rs_t30, rs_staren;
+    wire [7:0]  rs_lfsr;
+    dk_rs_radar #(.HOFS(RS_HOFS), .RFLIP_GATED(1'b1)) u_rsr (
+        .clk(clk), .reset(rs_reset), .h(h), .ce_6m(ce_6m), .vblank(vblank_hv), .vblank_rise(vblank_rise),
+        .flip(flip), .sou2(q6h[2]), .tp_q(tp_q), .tp_addr(tp_addr), .radar_n(rs_radar_n), .star_n(rs_star_n),
+        .noise_g(rs_noise_g), .lfsr(rs_lfsr), .t30(rs_t30)
+    );
+    dk_rs_starnz u_rsn (.clk(clk), .reset(rs_reset), .staren(rs_staren));
+    wire [10:0] rs_a1, rs_a2;
+    wire [15:0] rs_q1, rs_q2;
+    wire [7:0]  rs_blue;
+    wire [27:0] rs_vg2, rs_cv1, rs_cv2, rs_vg1, rs_vg3, rs_vc17, rs_cv3, rs_cv4;
+    wire        rs_upd, rs_grid;
+    dk_rs_amp_rom u_rsa (.clk(clk), .a1(rs_a1), .a2(rs_a2), .q1(rs_q1), .q2(rs_q2));
+    dk_rs_bg #(.V128_DLY(RS_VDLY)) u_rsb (
+        .clk(clk), .reset(rs_reset), .line_stb(v_inc), .v128(v[7]), .noise_g(rs_noise_g), .a1(rs_a1), .q1(rs_q1),
+        .a2(rs_a2), .q2(rs_q2), .blue_level(rs_blue), .vg2(rs_vg2), .upd(rs_upd), .cv1(rs_cv1), .cv2(rs_cv2),
+        .vg1(rs_vg1), .vg3(rs_vg3), .vc17(rs_vc17)
+    );
+    dk_rs_grid u_rsg (
+        .clk(clk), .reset(rs_reset), .upd(rs_upd), .display(q5h[1]), .vg2(rs_vg2), .grid_sig(rs_grid),
+        .cv3(rs_cv3), .cv4(rs_cv4)
+    );
+    dk_rs_mix u_rsm (
+        .clk(clk), .reset(rs_reset), .ce(out_edge), .pen_off(pen_off), .code({col_r, col_g, col_b}),
+        .radar_n(rs_radar_n), .star_n(rs_star_n), .staren(rs_staren), .grid_sig(rs_grid), .aref(aref),
+        .blue_level(rs_blue), .pen(rs_pen)
+    );
+
     // Output register: sampled at c[1:0] = 3 (ce_12m = 0, h odd), two clocks after dk_colour's ce_6m edge, when
     // the PROM data for its registered address has settled.  Pixel X of the window is sampled at h[9:1] = X + 8.
-    wire out_edge = ~ce_12m & h[0];
     always @(posedge clk) begin
         ce_pix <= out_edge;
         if (out_edge) begin
@@ -420,11 +485,12 @@ module dk_top (
     assign snd_p1 = snd_p1_o;
     assign snd_p2 = snd_p2_o;
 
-    wire unused_ok = &{1'b0, v, v_inc, hblank_hv, test_rom_cs, vid_bus_en, grid_col_we, adstb, dma_tc, cpu_m1_n,
+    wire unused_ok = &{1'b0, v[6:0], hblank_hv, test_rom_cs, vid_bus_en, adstb, dma_tc, cpu_m1_n,
                        cpu_iorq_n, cpu_halt_n, cpu_reg, vram_busy_n, rom_qa_unused, unused_3p_a, unused_3n_a,
                        unused_2n_a, unused_lst_a, unused_7c_a, unused_7d_a, unused_7e_a, unused_7f_a, unused_lbuf_b,
-                       unused_2k_a, unused_2j_a, pen_off, cblank_n_q, unused_dmem_b, unused_snd_a, snd_pmem_a_unused,
+                       unused_2k_a, unused_2j_a, cblank_n_q, unused_dmem_b, unused_snd_a, snd_pmem_a_unused,
                        snd_t0_o, snd_t0_dir, snd_wr_n, snd_db_dir, snd_p2l, snd_p2h, snd_p1_li, snd_prog_n, tune,
-                       alat, q6h[7:6], q5h[1], bus_a[15:14], bus_a[12:10], dn_addr[13:12]};
+                       alat, bus_a[15:14], bus_a[12:10], dn_addr[13:12], unused_tp_a, rs_lfsr, rs_t30, rs_cv1,
+                       rs_cv2, rs_vg1, rs_vg3, rs_vc17, rs_cv3, rs_cv4};
 endmodule
 `default_nettype wire
