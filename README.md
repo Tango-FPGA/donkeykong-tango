@@ -1,6 +1,6 @@
 # donkeykong-tango -- Donkey Kong and Radar Scope for the Tango FPGA system
 
-**Version 2026-12-05** (date code `20261205`)
+**Version 2026-12-06** (date code `20261206`)
 
 donkeykong-tango runs **Nintendo's Donkey Kong arcade hardware** (the TKG4 board) and its predecessor **Radar Scope**
 (the TRS-02 board) on the Tango FPGA system for the **Sipeed Tang Console 138K**: Donkey Kong and its sets and Radar
@@ -17,6 +17,12 @@ Like every Tango core it is built on the framework [sys-tango](https://github.co
 repository includes as a git submodule at `sys/`. The BL616 firmware that reads the `.mra`, loads the core and draws
 its menu is [firmware-tango](https://github.com/Tango-FPGA/firmware-tango); the launcher is
 [menu-tango](https://github.com/Tango-FPGA/menu-tango).
+
+## Support and news
+
+Support Tango FPGA and get news on the latest updates and core releases at https://www.patreon.com/cw/TangoFPGA
+
+Guides and documentation: the [Tango FPGA wiki](https://github.com/Tango-FPGA/docs-tango/wiki).
 
 ## Contents
 
@@ -35,7 +41,7 @@ BL616 (the firmware this release was tested with), and [menu-tango](https://gith
 launcher on a FAT32 SD card (firmware-tango's README, "The SD card"), and your own ROM sets in MAME's format.
 
 The core is in this repository's **`releases/`** folder, one file per release named `Arcade-donkeykong_<YYYYMMDD>.bin`
-(this version: `releases/Arcade-donkeykong_20261205.bin`). Take the latest (the newest date) and copy it to the
+(this version's core: `releases/Arcade-donkeykong_20261205.bin`, unchanged since release 20261205). Take the latest (the newest date) and copy it to the
 card's `/_Arcade/cores/` under the same name.
 
 | On the card | What |
