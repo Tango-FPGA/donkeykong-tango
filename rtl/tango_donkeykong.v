@@ -40,9 +40,8 @@ module tango_core (
     wire [7:0]  hs_d;               // S5 -> S7
     wire        hs_we;              // S5 -> S7
     wire [7:0]  hs_q;               // S7 -> S5
-    wire        hs_pause;           // S5: hiscore.v pause_cpu (looped back to its own paused input)
+    wire        hs_pause;           // S5: hiscore.v pause_cpu (unconnected: nothing holds the Z80)
     wire        hs_configured;      // S5
-    wire        cpu_hold;           // S5 -> S7: = hs_pause
 
     wire        p1_up, p1_down, p1_left, p1_right, p1_jump;     // S6 -> S7
     wire        p2_up, p2_down, p2_left, p2_right, p2_jump;     // S6 -> S7
@@ -112,12 +111,13 @@ module tango_core (
         .ioctl_index(ioctl_index[7:0]), .reset_out(game_reset), .seq_state(seq_state));
 
     // SECTION 5: hi-score
-    // Drives: hs_addr, hs_d, hs_we, hs_pause, hs_configured, cpu_hold, ioctl_din, ioctl_upload_req (= 0),
+    // Drives: hs_addr, hs_d, hs_we, hs_pause, hs_configured, ioctl_din, ioctl_upload_req (= 0),
     //         ioctl_upload_index (= 0).
     // hiscore.v: table on index 3, dump on index 4, written into the game's RAM after a reset falling edge (game_reset,
-    // dk_top's reset); its restore check runs at the start of a vertical blank (dk_vblank).  Its pause request holds
-    // the Z80 (dk_top cpu_hold) and is looped back as "paused".  RAM index = the CPU address (16 bits): the table has
-    // work-RAM and video-RAM entries.  No save request from the core.
+    // dk_top's reset); its restore check runs at the start of a vertical blank (dk_vblank).  dk_top's hi-score port
+    // reaches the RAMs while the Z80 runs (dk_top header), so the pause request (pause_cpu) drives nothing and
+    // "paused" is 0: its timers count every clock.  RAM index = the CPU address (16 bits): the table has work-RAM and
+    // video-RAM entries.  No save request from the core.
 `ifndef TANGO_IOCTL_UPLOAD
     DK_needs_TANGO_IOCTL_UPLOAD u_error ();      // hiscore.v's dump upload needs the upload ports: build option
 `endif
@@ -126,7 +126,7 @@ module tango_core (
         .CFG_LENGTHWIDTH(2)
     ) u_hiscore (
         .clk(clk_sys),
-        .paused(hs_pause),
+        .paused(1'b0),
         .reset(game_reset),
         .vblank(dk_vblank),
         .autosave(1'b0),
@@ -148,7 +148,6 @@ module tango_core (
         .pause_cpu(hs_pause),
         .configured(hs_configured)
     );
-    assign cpu_hold           = hs_pause;
     assign ioctl_upload_req   = 1'b0;
     assign ioctl_upload_index = 8'd0;
 
@@ -176,7 +175,7 @@ module tango_core (
         .p1_right(p1_right), .p1_left(p1_left), .p1_up(p1_up_g), .p1_down(p1_down_g), .p1_jump(p1_jump),
         .p2_right(p2_right), .p2_left(p2_left), .p2_up(p2_up_g), .p2_down(p2_down_g), .p2_jump(p2_jump),
         .start1(start1), .start2(start2), .coin(coin), .service(1'b0), .dsw(dsw), .rs(rs),
-        .cpu_hold(cpu_hold), .hs_addr(hs_addr), .hs_d(hs_d), .hs_we(hs_we), .hs_q(hs_q),
+        .hs_addr(hs_addr), .hs_d(hs_d), .hs_we(hs_we), .hs_q(hs_q),
         .r(dk_r), .g(dk_g), .b(dk_b), .ce_pix(dk_ce_pix), .hblank(dk_hblank), .vblank(dk_vblank),
         .hsync(dk_hsync), .vsync(dk_vsync), .vblank_rise(dk_vblank_rise_unused),
         .snd_p1(snd_p1), .snd_p2(snd_p2), .snd_trig(snd_trig), .snd_vf2(snd_vf2), .snd_q6h_hi(snd_q6h_hi),
@@ -306,7 +305,7 @@ module tango_core (
     assign AUDIO_MIX = 2'd0;
 `endif
 
-    wire unused_ok = &{1'b0, mod_src, dsw_seen, seq_state, hs_configured, service_pad, snd_p2[6:0], lim_stb,
+    wire unused_ok = &{1'b0, mod_src, dsw_seen, seq_state, hs_configured, hs_pause, service_pad, snd_p2[6:0], lim_stb,
                        samp_y_stb, samp_act, samp_err, samp_qa, lim_env, lim_hold, lim_g, aud_p45[2:0], dk_vblank_rise_unused, dk_in2_rd_unused,
                        snd_q6h_hi};
 endmodule

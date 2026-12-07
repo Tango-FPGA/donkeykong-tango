@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 the Tango authors
 // dk_dpram2.v -- true dual-port RAM on one clock: both ports read/write, both outputs registered.  The main CPU's
-// work RAM uses it: port A is the CPU, port B the hi-score engine (rtl/donkeykong/hiscore.v).
+// work RAM and video RAM use it: port A is the bus, port B the hi-score engine (rtl/donkeykong/hiscore.v) or the video.
 //
 // Each port is write-through: on a write its output takes the written data, otherwise the addressed word.  One
-// read/write mux per port, for the reason given in dk_dpram.v.  Writes of both ports to one address on the same edge
-// are not defined (the hi-score engine writes only while it holds the CPU in WAIT).
+// read/write mux per port, for the reason given in dk_dpram.v.  A write on one port and an access of the same
+// address on the other port in the same clock are not defined (Gowin UG285, DPB note [1]); dk_top's hi-score port
+// logic never consumes such a read and never writes one address from both ports.
 // Copied from galaxian-tango rtl/gx/gx_dpram2.v (the same authors).
 `default_nettype none
 module dk_dpram2 #(

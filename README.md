@@ -1,6 +1,6 @@
 # donkeykong-tango -- Donkey Kong and Radar Scope for the Tango FPGA system
 
-**Version 2026-12-06** (date code `20261206`)
+**Version 2026-12-07** (date code `20261207`)
 
 donkeykong-tango runs **Nintendo's Donkey Kong arcade hardware** (the TKG4 board) and its predecessor **Radar Scope**
 (the TRS-02 board) on the Tango FPGA system for the **Sipeed Tang Console 138K**: Donkey Kong and its sets and Radar
@@ -41,7 +41,7 @@ BL616 (the firmware this release was tested with), and [menu-tango](https://gith
 launcher on a FAT32 SD card (firmware-tango's README, "The SD card"), and your own ROM sets in MAME's format.
 
 The core is in this repository's **`releases/`** folder, one file per release named `Arcade-donkeykong_<YYYYMMDD>.bin`
-(this version's core: `releases/Arcade-donkeykong_20261205.bin`, unchanged since release 20261205). Take the latest (the newest date) and copy it to the
+(this version: `releases/Arcade-donkeykong_20261207.bin`). Take the latest (the newest date) and copy it to the
 card's `/_Arcade/cores/` under the same name.
 
 | On the card | What |
@@ -106,6 +106,28 @@ System, then Define DonkeyKong buttons, changes the layout; System, then Save se
 **Hi-scores:** the hi-score table is saved as a `.nvm` file when you leave the game through the menu (System, then
 Reboot) and restored at the next launch.
 
+**Timing:**
+
+| Item | Original board | This core |
+|---|---|---|
+| Crystal | Donkey Kong 61.44 MHz; Radar Scope 73.728 MHz | from the Tang's 50 MHz oscillator: 50 -> 48 -> 24.576 MHz, exact |
+| Pixel clock | 6.144 MHz | 6.144 MHz (24.576 / 4) |
+| CPU (Z80) and DMA (8257) | 3.072 MHz | 3.072 MHz |
+| Sound CPU (8035) | 6.000 MHz crystal | 6.000 MHz on average (a 125/512 clock enable on 24.576 MHz) |
+| Raster | 384 x 264 | 384 x 264 |
+| Frame rate | 60.606061 Hz | 60.606061 Hz |
+
+The HDMI output runs at the board's frame rate by default: a 75.6 MHz pixel clock with 1650 x 756 totals gives a
+16.5 ms frame, the same as the board's, so no frame is dropped or repeated; measured on the board with a capture card,
+it is within 1 ppm of the board's rate. Some displays may not accept the non-standard rate; `VSYNC_ADJUST=0` in
+`Tango.ini` selects standard 720p at 60.000 Hz instead.
+
+**Changes in this version (2026-12-07):** the exact board clocks and the native-rate HDMI output above. The 7 Donkey
+Kong sets, Donkey Kong Foundry and Radar Scope rev. C sound different from 20261205: the 8035's timer and interrupt
+entry now follow the Intel MCS-48 manual (the timer steps at the prescaler wrap, and a pending interrupt is taken after
+the instruction that samples it); Radar Scope rev. D's sound is unchanged. The hi-score restore no longer pauses the
+CPU.
+
 ## Known limits
 
 - **No 4-way filter.** Donkey Kong's cabinet stick is 4-way; the core passes the D-pad through as it is, so a diagonal
@@ -152,7 +174,7 @@ failed; the `.txt` holds the gate's report, the resource use and the netlists' s
 `/_Arcade/cores/Arcade-donkeykong_<date>.bin`. The core has no debug build: the release build is the only one.
 
 `TANGO_BUILD_DATE=<YYMMDD>` sets the build date the menu shows (`V,v<YYMMDD>`; the default is today); this release's
-`releases/Arcade-donkeykong_20261205.bin` was built with `TANGO_BUILD_DATE=261205`, and the same command with that
+`releases/Arcade-donkeykong_20261207.bin` was built with `TANGO_BUILD_DATE=261207`, and the same command with that
 date rebuilds it bit for bit (Gowin V1.9.11.03, GHDL 4.1.0). The build's timing depends on placement, which changes
 with the build date: if its STA gate fails, build again with another `TANGO_BUILD_DATE`.
 
@@ -163,7 +185,7 @@ with the build date: if its STA gate fails, build again with another `TANGO_BUIL
 | `releases/` | the core bitstreams, `Arcade-donkeykong_<YYYYMMDD>.bin`, one per release (copy the latest to the card's `/_Arcade/cores/`) |
 | `rtl/dk/` | the game logic, the Tango authors' own Verilog (`dk_top.v` and its modules: video timing, tiles, sprites, the 8257 DMA, colours, inputs, the sound CPU's bus and the sound board, the cabinet tone stage, the output limiter and the sample player of Sound Effects: Sampled; the Radar Scope modules `dk_rs_*.v`: the radar and star dots, the grid, the blue background, the pixel select and colour table, the TRS-02 sound board and their shared multiplier) |
 | `rtl/tango_donkeykong.v` | the core (module `tango_core`): the framework's interface around `dk_top`, the ROM / DIP / hi-score downloads, the pads, rotation, audio and the Audio Boost |
-| `rtl/donkeykong_clocks.v`, `rtl/pll_donkeykong_mod.v` | the core's clock: 50 MHz to 24.576 MHz |
+| `rtl/donkeykong_clocks.v`, `rtl/pll_donkeykong_mod.v` | the core's clock: 50 MHz to exactly 24.576 MHz through two cascaded PLLs (50 -> 48 -> 24.576) |
 | `rtl/tango/` | the wrapper's own modules: the download decode, the hi-score reset sequencer, the pad map, the Audio Boost `tg16_aboost.v` |
 | `rtl/donkeykong/` | the T80 and T48 CPUs from Arcade-DonkeyKong_MiSTer, unchanged, and MiSTer's hi-score module `hiscore.v` with five changes (`rtl/donkeykong/README.md`: the commit and each file's sha256) |
 | `mra/` | the `.mra` files: Donkey Kong (US, Set 1) and Radar Scope (rev. D), the other sets in `mra/_alternatives/_Donkey Kong/` and `mra/_alternatives/_Radar Scope/` |

@@ -8,6 +8,13 @@
 #   build/build_donkeykong.sh               release build
 #   DK_NOGHDL=1 ...                         reuse build/out/ghdl/ (a previous run's netlists) instead of re-running GHDL
 #   DK_SUFFIX=<tag> ...                     a separate build name, output directory and archive name
+#   DK_EXTRA_DEFINES="<DEF ...>" ...        extra Verilog defines appended to DK_DEFINES (e.g. DK_CLK_FREE: the
+#                                           single +11 ppm PLL instead of the exact 24.576 MHz cascade)
+#   DK_VIDEO_EXTRA="<VAR=val ...>" ...      extra framework options appended to OPTS
+# Native-rate HDMI: 75.6 MHz, 1650 x 756 = 60.60606 Hz, the board's frame (TANGO_HDMI_PLL=75600), with VSYNC_ADJUST on
+# by default; RETUNE moves the HDMI PLL to 74.25 MHz / 60.000 Hz when the user turns VSYNC_ADJUST off.
+# TANGO_PNR_REPLICATE=1: place-and-route register replication (sys build_core.tcl, -replicate_resources), which
+# splits the DDR3 IP command-FIFO read pointer's fanout on clk_x1.
 # Steps: build/donkeykong_ghdl.sh makes the CPU netlists (build/out/ghdl/T80pa.v, t48_core.v);
 # sys/board/console138k/build_core.sh builds the board top, the framework and the files below with
 # build/donkeykong_ddr3.sdc; sys/build_tools/sta_gate.py gates timing (every clock: no setup/hold violation,
@@ -20,6 +27,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 . "$ROOT/build/donkeykong_files.sh"
+DK_DEFINES="$DK_DEFINES${DK_EXTRA_DEFINES:+ $DK_EXTRA_DEFINES}"
 NAME=tango_donkeykong_138
 WRAP="$ROOT/rtl/tango_donkeykong.v"
 MISSING=""
@@ -43,7 +51,7 @@ DKDEF="$ROOT/build/out/dk_defines.v"
 FILES="$DKDEF $WRAP $ROOT/rtl/donkeykong_clocks.v $ROOT/rtl/pll_donkeykong_mod.v$TANGO_V $DK_VERILOG $ROOT/rtl/donkeykong/hiscore.v"
 for u in $DK_UNITS; do FILES="$FILES $GHO/$u.v"; done
 VTAG=""
-OPTS="TANGO_VIDEO_ASCAL=1 TANGO_VIDEO_DDR3=1 TANGO_VIDEO_OPTS=1 TANGO_VIDEO_PROC=1 TANGO_VIDEO_ASCAL_MAXW=256 TANGO_IOCTL_UPLOAD=1 TANGO_VIDEO_ROTATE=1 TANGO_VIDEO_ROTATE_CCW=1"
+OPTS="TANGO_VIDEO_ASCAL=1 TANGO_VIDEO_DDR3=1 TANGO_VIDEO_OPTS=1 TANGO_VIDEO_PROC=1 TANGO_VIDEO_ASCAL_MAXW=256 TANGO_IOCTL_UPLOAD=1 TANGO_VIDEO_ROTATE=1 TANGO_VIDEO_ROTATE_CCW=1 TANGO_VSYNC_ADJUST=1 TANGO_VSYNC_DEFAULT=1 TANGO_HDMI_PLL=75600 TANGO_HDMI_RETUNE=1 TANGO_PNR_REPLICATE=1${DK_VIDEO_EXTRA:+ $DK_VIDEO_EXTRA}"
 CSDC="$ROOT/build/donkeykong_ddr3.sdc"
 START=$(mktemp); trap 'rm -f "$START"' EXIT
 set +e

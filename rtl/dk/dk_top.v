@@ -20,9 +20,21 @@
 //   object RAM 1K (6P/6R; port B address = the 6S/7S/8S mux: the bus address during OBJRQ, else dk_obj_scan's),
 //   video RAM 1K (2P/2R; port B address = the 2S/3S/4S mux: the bus address during composite blank (/CMPBLK), else
 //   dk_tile's, so a CPU access held by the 7F WAIT in active video never takes the tile fetch; the 2N colour-code
-//   PROM sees the same mux; the hi-score engine takes port B while it addresses
-//   7400-77FF and holds the CPU, which the video then reads in place of its own address), sprite list 64 x 9 (7M), line buffer 256 x 6 (2E/2H),
-//   tile ROMs 3P/3N, sprite ROMs 7C/7D/7E/7F, colour PROMs 2E (c-2k) / 2F (c-2j), 2N (v-5e), sound ROMs 3H + 3F.
+//   PROM sees the same mux), a 1K copy of video RAM for the hi-score engine's reads, sprite list 64 x 9 (7M), line
+//   buffer 256 x 6 (2E/2H), tile ROMs 3P/3N, sprite ROMs 7C/7D/7E/7F, colour PROMs 2E (c-2k) / 2F (c-2j), 2N (v-5e),
+//   sound ROMs 3H + 3F.
+//
+// Hi-score port (hs_*): reads and writes work RAM and video RAM by CPU address while the Z80 runs; it never holds the
+// CPU and never changes what the video reads.  A block RAM must not see a read and a write of one address on its two
+// ports in the same clock (Gowin UG285, DPB note [1]), so for each RAM, per clock:
+//   - an engine write to the address port A presents goes through port A (write-through, so a CPU read of that
+//     address returns the engine's byte), unless the bus writes it in that clock: then the bus write is the later one
+//     and the engine's is dropped for that clock (hiscore.v holds a write for WRITE_HOLD + 2 clocks);
+//   - any other engine write goes through port B, at a different address from port A's;
+//   - an engine read of the address port A writes in that clock returns port A's data, registered like port B's q.
+// Video RAM: the engine writes only in composite blank, where dk_tile does not load and port B's output is unused;
+// u_vram_sh takes exactly u_vram's writes on both ports, so it holds the same bytes, and serves the engine's reads
+// through its own port B at any time.  A hi-score restore starts at a vblank rise (hiscore.v T4).
 // Download image (index 0, byte address dn_addr; anything at or above 0x10000 is ignored):
 //   0000-3FFF CPU ROM (the copy at 4000-7FFF is ignored: 4000-4FFF is the empty test socket),
 //   8000-87FF 3P (tile plane 1), 9000-97FF 3N (tile plane 0), A000 7C, B000 7D, C000 7E, D000 7F (2K each; the
@@ -76,7 +88,6 @@ module dk_top #(
     input  wire        service,
     input  wire [7:0]  dsw,
     input  wire        rs,             // 1 = Radar Scope (TRS02 board)
-    input  wire        cpu_hold,       // 1 = hold the Z80 in WAIT (hi-score engine, pause)
     input  wire [15:0] hs_addr,        // hi-score engine: CPU address, 6000-6BFF work RAM or 7400-77FF video RAM
     input  wire [7:0]  hs_d,
     input  wire        hs_we,
@@ -121,7 +132,7 @@ module dk_top #(
     wire        wait_n, wr_gate, nmi_n, hrq;
     reg  [7:0]  bus_rdata;
     T80pa u_cpu (
-        .RESET_n(~reset_q), .CLK(clk), .CEN_p(ce_cpu_p), .CEN_n(ce_cpu_n), .WAIT_n(wait_n & ~cpu_hold),
+        .RESET_n(~reset_q), .CLK(clk), .CEN_p(ce_cpu_p), .CEN_n(ce_cpu_n), .WAIT_n(wait_n),
         .INT_n(1'b1), .NMI_n(nmi_n), .BUSRQ_n(~hrq), .OUT0(1'b0), .DI(bus_rdata), .R800_mode(1'b0), .DIRSet(1'b0),
         .DIR(212'd0), .M1_n(cpu_m1_n), .MREQ_n(cpu_mreq_n), .IORQ_n(cpu_iorq_n), .RD_n(cpu_rd_n), .WR_n(cpu_wr_n),
         .RFSH_n(cpu_rfsh_n), .HALT_n(cpu_halt_n), .BUSAK_n(cpu_busak_n), .A(cpu_a), .DO(cpu_do), .REG(cpu_reg)
@@ -225,10 +236,28 @@ module dk_top #(
     reg        hs_vram_q_sel;
     always @(posedge clk) hs_vram_q_sel <= hs_vram;
     assign hs_q = hs_vram_q_sel ? hs_vram_q : hs_ram_q;
+
+    // work RAM: port A = bus, port B = hi-score engine (header: hi-score port)
+    wire [11:0] ram_addr_a = {ram_bank, bus_a[9:0]};
+    wire        ram_bus_we = (|ram_cs) & ~bus_wr_n;
+    wire        ram_hs_we  = hs_we & hs_ram;
+    wire        ram_hs_eq  = (ram_addr_a == hs_addr[11:0]);
+    wire        ram_hs_a   = ram_hs_we & ram_hs_eq & ~ram_bus_we;
+    wire        ram_hs_b   = ram_hs_we & ~ram_hs_eq;
+    wire        ram_we_a   = ram_bus_we | ram_hs_a;
+    wire [7:0]  ram_d_a    = ram_hs_a ? hs_d : bus_wdata;
+    wire [7:0]  ram_q_b;
+    reg         ram_fwd;
+    reg  [7:0]  ram_fwd_d;
+    always @(posedge clk) begin
+        ram_fwd   <= ram_we_a & ram_hs_eq;
+        ram_fwd_d <= ram_d_a;
+    end
     dk_dpram2 #(.AW(12), .DW(8)) u_ram (
-        .clk(clk), .we_a((|ram_cs) & ~bus_wr_n), .addr_a({ram_bank, bus_a[9:0]}), .d_a(bus_wdata), .q_a(ram_q),
-        .we_b(hs_we & hs_ram), .addr_b(hs_addr[11:0]), .d_b(hs_d), .q_b(hs_ram_q)
+        .clk(clk), .we_a(ram_we_a), .addr_a(ram_addr_a), .d_a(ram_d_a), .q_a(ram_q),
+        .we_b(ram_hs_b), .addr_b(hs_addr[11:0]), .d_b(hs_d), .q_b(ram_q_b)
     );
+    assign hs_ram_q = ram_fwd ? ram_fwd_d : ram_q_b;
 
     // object RAM: port A = bus, port B = video through the 6S/7S/8S mux
     wire [9:0] objram_addr;
@@ -241,17 +270,34 @@ module dk_top #(
     // video RAM: port A = bus, port B = video through the 2S/3S/4S mux.  Select = /CMPBLK (dk_hv cblank_n): the video
     // counters own the address in active video, the bus in horizontal and vertical blank, where the 7F WAIT puts every
     // CPU access (VRAM is free only in h 258..377 and in vblank).  The same select blocks dk_tile's 299 loads in blank.
+    // The hi-score engine's writes take port B (or port A) in blank only; u_vram_sh is the engine's read copy.
     wire       vram_cpu = ~cblank_n_hv;
     wire [9:0] tile_vram_addr;
     wire [7:0] tile_cprom_addr;
     wire [7:0] vram_q;
-    wire       hs_vram_on = hs_vram & cpu_hold;
+    wire       vram_hs_we = hs_we & hs_vram & vram_cpu;
+    wire       vram_hs_eq = (bus_a[9:0] == hs_addr[9:0]);
+    wire       vram_hs_a  = vram_hs_we & vram_hs_eq & ~vram_wr;
+    wire       vram_hs_b  = vram_hs_we & ~vram_hs_eq;
+    wire       vram_we_a  = vram_wr | vram_hs_a;
+    wire [7:0] vram_d_a   = vram_hs_a ? hs_d : bus_wdata;
     dk_dpram2 #(.AW(10), .DW(8)) u_vram (
-        .clk(clk), .we_a(vram_wr), .addr_a(bus_a[9:0]), .d_a(bus_wdata), .q_a(vram_qa),
-        .we_b(hs_we & hs_vram_on),
-        .addr_b(hs_vram_on ? hs_addr[9:0] : vram_cpu ? bus_a[9:0] : tile_vram_addr), .d_b(hs_d), .q_b(vram_q)
+        .clk(clk), .we_a(vram_we_a), .addr_a(bus_a[9:0]), .d_a(vram_d_a), .q_a(vram_qa),
+        .we_b(vram_hs_b), .addr_b(vram_cpu ? (vram_hs_b ? hs_addr[9:0] : bus_a[9:0]) : tile_vram_addr), .d_b(hs_d),
+        .q_b(vram_q)
     );
-    assign hs_vram_q = vram_q;
+    wire [7:0] vram_sh_q, vram_sh_qa;
+    reg        vram_fwd;
+    reg  [7:0] vram_fwd_d;
+    always @(posedge clk) begin
+        vram_fwd   <= vram_we_a & vram_hs_eq;
+        vram_fwd_d <= vram_d_a;
+    end
+    dk_dpram2 #(.AW(10), .DW(8)) u_vram_sh (
+        .clk(clk), .we_a(vram_we_a), .addr_a(bus_a[9:0]), .d_a(vram_d_a), .q_a(vram_sh_qa),
+        .we_b(vram_hs_b), .addr_b(hs_addr[9:0]), .d_b(hs_d), .q_b(vram_sh_q)
+    );
+    assign hs_vram_q = vram_fwd ? vram_fwd_d : vram_sh_q;
 
     // ---------------------------------------------------------------- inputs and read data
     wire [7:0] in0, in1, in2, dsw0;
@@ -491,6 +537,6 @@ module dk_top #(
                        unused_2k_a, unused_2j_a, cblank_n_q, unused_dmem_b, unused_snd_a, snd_pmem_a_unused,
                        snd_t0_o, snd_t0_dir, snd_wr_n, snd_db_dir, snd_p2l, snd_p2h, snd_p1_li, snd_prog_n, tune,
                        alat, bus_a[15:14], bus_a[12:10], dn_addr[13:12], unused_tp_a, rs_lfsr, rs_t30, rs_cv1,
-                       rs_cv2, rs_vg1, rs_vg3, rs_vc17, rs_cv3, rs_cv4};
+                       rs_cv2, rs_vg1, rs_vg3, rs_vc17, rs_cv3, rs_cv4, vram_sh_qa};
 endmodule
 `default_nettype wire

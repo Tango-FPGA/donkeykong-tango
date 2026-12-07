@@ -16,7 +16,24 @@
 #      NMI response is 11 T (a 5-T M1 whose data is ignored, then the two 3-T PC pushes; Zilog Z80 CPU User Manual,
 #      "Non-Maskable Interrupt Response"; MAME's Z80 agrees), so the copy reads
 #      `Auto_Wait <= '1' when IntCycle = '1' and MCycle = "001"`.
-# The script checks that each change applied exactly once.  The T48 copies are unchanged.
+# The T48 copies get two changes (Intel, MCS-48 Family of Single Chip Microcomputers User's Manual, AFN-01300A-1,
+# September 1980, Single Component System chapter: 2.1.9 Interrupt, 2.1.10 Timer/Counter, Instruction Timing Diagram):
+#   3. timer.vhd's `pre_inc_s <= clk_mstate_i = MSTATE4 and prescaler_q = 31;` increments the counter in MSTATE4 of
+#      the cycle in which the prescaler reaches 31.  STRT T clears the prescaler in MSTATE3 of its own cycle and it
+#      counts in MSTATE3 of every later cycle, so the first increment after STRT T comes in the 31st machine cycle and
+#      every 32nd after that.  The manual resets the prescaler during STRT T and increments the counter every 32
+#      machine cycles (ALE / 32), in S4, after S3 where a conditional jump samples its condition.  The copy reads
+#      `pre_inc_s <= clk_mstate_i = MSTATE3 and prescaler_q = 31 and not start_t_i;`: the counter steps when the
+#      prescaler wraps 31 -> 0 (the 32nd cycle after STRT T, the new count from S4 on), never in the STRT T cycle.
+#   4. int.vhd's interrupt FSM goes IDLE -> PENDING at MSTATE5 of an instruction's last cycle only if
+#      int_in_progress_q is already set; /INT is sampled into int_q at the fall of ALE in that same last cycle and
+#      int_in_progress_q follows one state later, after MSTATE5, so the call to location 3 came one instruction after
+#      the instruction in which /INT was sampled.  The manual samples /INT by ALE in every machine cycle except the
+#      first cycle of a 2-cycle instruction and makes the call as soon as all cycles of the current instruction are
+#      complete.  The copy's condition is `if (int_in_progress_q or (int_q and int_enable_q) or timer_overflow_q) and`
+#      (the same request that sets int_in_progress_q, taken in the same MSTATE5), with int_q, int_enable_q and
+#      timer_overflow_q added to the process's sensitivity list.
+# The script checks that each change applied exactly once.
 #
 # The files go to ghdl --synth directly (-fsynopsys --std=08 -frelaxed), not through a separate ghdl -a: analysed
 # that way GHDL honours the sources' `-- pragma translate_off` regions, which hold the T48's testbench-only
@@ -51,6 +68,19 @@ for u in $DK_UNITS; do
                 { echo "donkeykong_ghdl.sh: the T80.vhd ioq rewrite did not match exactly once" >&2; exit 1; }
             [ "$(grep -c "Auto_Wait <= '1' when IntCycle = '1' and MCycle" "$c")" = 1 ] ||
                 { echo "donkeykong_ghdl.sh: the T80.vhd NMI Auto_Wait rewrite did not match exactly once" >&2; exit 1; }
+        elif [ "$(basename "$f")" = timer.vhd ]; then
+            sed -e 's/pre_inc_s <= clk_mstate_i = MSTATE4 and prescaler_q = 31;/pre_inc_s <= clk_mstate_i = MSTATE3 and prescaler_q = 31 and not start_t_i;/' \
+                "$f" > "$c"
+            [ "$(grep -c 'pre_inc_s <= clk_mstate_i = MSTATE3 and prescaler_q = 31 and not start_t_i;' "$c")" = 1 ] ||
+                { echo "donkeykong_ghdl.sh: the timer.vhd prescaler rewrite did not match exactly once" >&2; exit 1; }
+        elif [ "$(basename "$f")" = int.vhd ]; then
+            sed -e 's/^  nstate: process (int_state_q,$/  nstate: process (int_state_q, int_q, int_enable_q, timer_overflow_q,/' \
+                -e 's/^        if int_in_progress_q and$/        if (int_in_progress_q or (int_q and int_enable_q) or timer_overflow_q) and/' \
+                "$f" > "$c"
+            [ "$(grep -c '^  nstate: process (int_state_q, int_q, int_enable_q, timer_overflow_q,$' "$c")" = 1 ] ||
+                { echo "donkeykong_ghdl.sh: the int.vhd sensitivity-list rewrite did not match exactly once" >&2; exit 1; }
+            [ "$(grep -c '^        if (int_in_progress_q or (int_q and int_enable_q) or timer_overflow_q) and$' "$c")" = 1 ] ||
+                { echo "donkeykong_ghdl.sh: the int.vhd PENDING rewrite did not match exactly once" >&2; exit 1; }
         else
             cp "$f" "$c"
         fi
